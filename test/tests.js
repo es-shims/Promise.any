@@ -124,19 +124,73 @@ module.exports = function (any, t) {
 
 			assertArray(s2t, original.thenArgs, 1);
 			assertArray(s2t, original.thenArgs[0], 2);
-
-			s2t.test('proper subclass then invocation count', { todo: true }, function (s3t) {
-				// native implementations report 1, this implementation reports 2
-				assertArray(s3t, Subclass.thenArgs, 1);
-
-				s3t.end();
-			});
-			s2t.ok(Array.isArray(Subclass.thenArgs), 'value is an array');
-			s2t.match(String(Subclass.thenArgs.length), /^[12]$/, 'length is 1 or 2');
-
+			assertArray(s2t, Subclass.thenArgs, 1);
 			assertArray(s2t, Subclass.thenArgs[0], 2);
 
 			s2t.end();
+		});
+
+		st.test('a subclass resolve can reject a plain value', function (s2t) {
+			s2t.plan(4);
+			var reason = 7;
+			Subclass.resolve = function (value) {
+				s2t.equal(this, Subclass, 'resolve is called with the subclass as receiver');
+				s2t.equal(value, 1, 'resolve receives the original input');
+				return Promise.reject(reason);
+			};
+			var result = any.call(Subclass, [1]);
+			delete Subclass.resolve;
+
+			result.then(function () { s2t.fail('should reject'); }, function (error) {
+				s2t.ok(error instanceof AggregateError, 'is an AggregateError');
+				s2t.deepEqual(error.errors, [reason]);
+			});
+		});
+
+		st.test('reuses resolve and counts each rejection once, in input order', function (s2t) {
+			s2t.plan(1);
+			var rejectFirst;
+			var rejectSecond;
+			Subclass.resolve = function () {
+				delete Subclass.resolve;
+				return {
+					then: function (fulfill, reject) {
+						if (rejectFirst) {
+							rejectSecond = reject;
+						} else {
+							rejectFirst = reject;
+						}
+					}
+				};
+			};
+			var result = any.call(Subclass, ['first', 'second']);
+
+			rejectSecond('second');
+			rejectSecond('ignored');
+			rejectFirst('first');
+			result.then(function () { s2t.fail('should reject'); }, function (error) {
+				s2t.deepEqual(error.errors, ['first', 'second']);
+			});
+		});
+
+		st.test('closes the iterator if resolve throws', { skip: typeof Symbol !== 'function' || !Symbol.iterator }, function (s2t) {
+			s2t.plan(3);
+			var poison = new EvalError();
+			var closed = false;
+			var iterator = [1, 2][Symbol.iterator]();
+			iterator['return'] = function () {
+				closed = true;
+				return {};
+			};
+			Subclass.resolve = function () { throw poison; };
+			var result = any.call(Subclass, iterator);
+			delete Subclass.resolve;
+
+			s2t.equal(iterator.next().value, 2, 'stops iterating at the first error');
+			s2t.ok(closed, 'the iterator was closed');
+			result.then(function () { s2t.fail('should reject'); }, function (error) {
+				s2t.equal(error, poison, 'rejects with the original error');
+			});
 		});
 	});
 

@@ -57,7 +57,6 @@
 	},
 	"homepage": "https://github.com/es-shims/Promise.any#readme",
 	"dependencies": {
-		"array.prototype.map": "^1.0.5",
 		"call-bind": "^1.0.2",
 		"define-properties": "^1.2.0",
 		"es-abstract": "^1.22.1",
@@ -72,7 +71,7 @@
 		"auto-changelog": "^2.4.0",
 		"es6-shim": "^0.35.8",
 		"eslint": "=8.8.0",
-		"evalmd": "^0.0.19",
+		"evalmd": "^0.0.22",
 		"functions-have-names": "^1.2.3",
 		"in-publish": "^2.0.1",
 		"npmignore": "^0.3.0",

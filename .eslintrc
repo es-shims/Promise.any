@@ -4,7 +4,7 @@
 	"extends": "@ljharb",
 
 	"rules": {
-		"new-cap": [2, { "capIsNewExceptions": ["GetIntrinsic", "PromiseResolve", "Type"] }],
+		"new-cap": [2, { "capIsNewExceptions": ["Call", "GetIntrinsic", "GetIterator", "GetPromiseResolve", "IteratorClose", "IteratorStep", "IteratorValue", "NewPromiseCapability", "ThrowCompletion"] }],
 	},
 
 	"overrides": [
