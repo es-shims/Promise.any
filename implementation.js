@@ -5,39 +5,73 @@ var requirePromise = require('./requirePromise');
 requirePromise();
 
 var AggregateError = require('es-aggregate-error/polyfill')();
-var PromiseResolve = require('es-abstract/2023/PromiseResolve');
-var Type = require('es-abstract/2023/Type');
-var callBind = require('call-bind');
+var Call = require('es-abstract/2023/Call');
+var GetIterator = require('es-abstract/2023/GetIterator');
+var GetPromiseResolve = require('es-abstract/2023/GetPromiseResolve');
+var IteratorClose = require('es-abstract/2023/IteratorClose');
+var IteratorStep = require('es-abstract/2023/IteratorStep');
+var IteratorValue = require('es-abstract/2023/IteratorValue');
+var NewPromiseCapability = require('es-abstract/2023/NewPromiseCapability');
+var ThrowCompletion = require('es-abstract/2023/ThrowCompletion');
 var GetIntrinsic = require('get-intrinsic');
 var iterate = require('iterate-value');
-var map = require('array.prototype.map');
 
-var all = callBind(GetIntrinsic('%Promise.all%'));
-var reject = callBind(GetIntrinsic('%Promise.reject%'));
-var $then = callBind(GetIntrinsic('%Promise.prototype.then%'));
+var $iterator = GetIntrinsic('%Symbol.iterator%', true);
+var oneElement = 1;
+
+var iterateValues = function (iterable, visit) {
+	if (!$iterator) {
+		// Support legacy iterables provided by es6-shim.
+		iterate(iterable, visit);
+		return;
+	}
+
+	var iterator = GetIterator(iterable, 'sync');
+	var next = IteratorStep(iterator);
+	while (next) {
+		var value = IteratorValue(next);
+		try {
+			visit(value);
+		} catch (e) {
+			IteratorClose(iterator, ThrowCompletion(e));
+		}
+		next = IteratorStep(iterator);
+	}
+};
 
 module.exports = function any(iterable) {
 	var C = this;
-	if (Type(C) !== 'Object') {
-		throw new TypeError('`this` value must be an object');
-	}
-	var thrower = function (value) {
-		return reject(C, value);
+	var capability = NewPromiseCapability(C);
+	var reject = capability['[[Reject]]'];
+	var errors = [];
+	// Count the iterator itself until all inputs have been visited.
+	var remaining = oneElement;
+	var decrementRemaining = function () {
+		remaining -= oneElement;
+		if (!remaining) {
+			reject(new AggregateError(errors, 'Every promise rejected'));
+		}
 	};
+
 	try {
-		return $then(
-			all(C, map(iterate(iterable), function (item) {
-				var itemPromise = PromiseResolve(C, item);
-				return itemPromise.then(thrower, function identity(x) {
-					return x;
-				});
-			})),
-			function (errors) {
-				throw new AggregateError(errors, 'Every promise rejected');
-			},
-			function (x) { return x; }
-		);
+		var promiseResolve = GetPromiseResolve(C);
+		iterateValues(iterable, function (item) {
+			var index = errors.length;
+			errors[index] = void undefined;
+			var itemPromise = Call(promiseResolve, C, [item]);
+			var alreadyCalled = false;
+			remaining += oneElement;
+			itemPromise.then(capability['[[Resolve]]'], function (reason) {
+				if (!alreadyCalled) {
+					alreadyCalled = true;
+					errors[index] = reason;
+					decrementRemaining();
+				}
+			});
+		});
+		decrementRemaining();
 	} catch (e) {
-		return reject(C, e);
+		reject(e);
 	}
+	return capability['[[Promise]]'];
 };
