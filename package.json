@@ -71,7 +71,7 @@
 		"auto-changelog": "^2.4.0",
 		"es6-shim": "^0.35.8",
 		"eslint": "=8.8.0",
-		"evalmd": "^0.0.19",
+		"evalmd": "^0.0.22",
 		"functions-have-names": "^1.2.3",
 		"in-publish": "^2.0.1",
 		"npmignore": "^0.3.0",
