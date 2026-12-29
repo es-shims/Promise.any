@@ -23,6 +23,24 @@ test('as a function', function (t) {
 		st.end();
 	});
 
+	// Older native implementations can add a hole to errors for synchronous rejections.
+	t.test('a synchronous repeated rejection contributes one reason', function (st) {
+		st.plan(1);
+		var Custom = function (executor) { return new Promise(executor); };
+		Custom.resolve = function (value) {
+			return {
+				then: function (fulfill, reject) {
+					reject(value);
+					reject('ignored');
+				}
+			};
+		};
+
+		any.call(Custom, ['first', 'second']).then(function () { st.fail('should reject'); }, function (error) {
+			st.deepEqual(error.errors, ['first', 'second']);
+		});
+	});
+
 	runTests(rebindable, t);
 
 	t.end();

@@ -150,13 +150,13 @@ module.exports = function (any, t) {
 		st.test('reuses resolve and counts each rejection once, in input order', function (s2t) {
 			s2t.plan(1);
 			var rejectFirst;
+			var rejectSecond;
 			Subclass.resolve = function () {
 				delete Subclass.resolve;
 				return {
 					then: function (fulfill, reject) {
 						if (rejectFirst) {
-							reject('second');
-							reject('ignored');
+							rejectSecond = reject;
 						} else {
 							rejectFirst = reject;
 						}
@@ -165,6 +165,8 @@ module.exports = function (any, t) {
 			};
 			var result = any.call(Subclass, ['first', 'second']);
 
+			rejectSecond('second');
+			rejectSecond('ignored');
 			rejectFirst('first');
 			result.then(function () { s2t.fail('should reject'); }, function (error) {
 				s2t.deepEqual(error.errors, ['first', 'second']);
